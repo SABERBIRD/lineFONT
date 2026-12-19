@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { parseFont } from "../../dist/index.js";
+import { layout, parseFont } from "../../dist/index.js";
 import { htmlPreview } from "../../tools/preview-html.mjs";
 import { specimen } from "../../tools/preview-specimen.mjs";
 
@@ -174,6 +174,43 @@ test(
     assert.equal(edited.downloads.length, 2);
     for (const download of edited.downloads)
       assert.equal(parseFont(JSON.stringify(download)).glyphs["0490"].d, "M1 10 L1 1 L6 1 L6 0");
+
+    const phrase = "ШКІВ ТИП Т ШКІВ";
+    const placed = layout([font], {
+      text: phrase, height: 4, top: 0, lineHeight: 7.2, wrapWidth: 37,
+      style: "italic", alignment: "justify",
+    });
+    const proof = await evaluate(`(async () => {
+      const form = document.querySelector("#inscription-form");
+      form.closest("details").open = true;
+      document.querySelector("#inscription-text").value = ${JSON.stringify(phrase)};
+      form.elements.namedItem("style").value = "italic";
+      form.elements.namedItem("alignment").value = "justify";
+      form.elements.namedItem("wrapWidth").value = "37";
+      form.requestSubmit();
+      const path = document.querySelector("#inscription-preview path").getAttribute("d");
+      const originalUrl = URL.createObjectURL;
+      const originalClick = HTMLAnchorElement.prototype.click;
+      let blob;
+      try {
+        URL.createObjectURL = value => { blob = value; return "blob:fixture"; };
+        HTMLAnchorElement.prototype.click = () => {};
+        document.querySelector("#save-inscription").click();
+      } finally {
+        URL.createObjectURL = originalUrl;
+        HTMLAnchorElement.prototype.click = originalClick;
+      }
+      const xml = new DOMParser().parseFromString(await blob.text(), "image/svg+xml");
+      form.elements.namedItem("wrapWidth").value = "1";
+      form.requestSubmit();
+      const status = document.querySelector("#inscription-status").textContent;
+      form.reset();
+      return { path, exported: xml.querySelector("path").getAttribute("d"), status };
+    })()`);
+    assert.match(proof.status, /Overflow on lines 1,/);
+    assert.equal(proof.exported, proof.path);
+    assert.equal(proof.path, placed.glyphs.flatMap(g => g.commands)
+      .map(c => c.code + c.values.join(" ")).join(" "));
 
     const inscription = await evaluate(`(async () => {
       const form = document.querySelector("#inscription-form");

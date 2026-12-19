@@ -71,7 +71,10 @@ remain pending physical verification.
 Open **Inscription**, paste multiline text or choose a UTF-8 .txt file, then
 select **Render inscription**. The active primary font is used. Set cap height,
 line height, letter spacing, stroke width and margin in millimetres. Leave wrap
-width empty to use the line breaks in the text.
+width empty to use the line breaks in the text. Choose upright or italic
+lettering and left, center, right or justified alignment. Justification
+expands inner spaces on automatically wrapped lines. The status reports
+oversized lines starting at one. Their strokes keep the requested scale.
 
 Download the rendered inscription as **SVG** or a **single-page vector PDF**.
 Import the SVG at original size or print the PDF at 100% to preserve its scale.
