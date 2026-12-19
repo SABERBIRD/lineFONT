@@ -5,3 +5,17 @@
 - **Implementation.** Submit focused changes with checks for the affected behavior and update the corresponding documentation. Code contributions use MIT.
 
 The maintainer reviews contributions and CI results before merging.
+
+## Release compatibility
+
+Keep published tags and release files available. Give fixes a new version.
+Maintain the current release line by default. If a consumer needs a backport,
+start from its tag and publish a separate patch without moving the old tag.
+
+After `npm run build`, run `node tools/check-compatibility.mjs` with the full
+Git tag history. CI tests the current reader and layout engine against every
+stable release's .lint files. Identical files are tested once. New stable
+tags are included automatically. After publishing, add the tag and its
+commit (`git rev-parse 'vX.Y.Z^{commit}'`) to the script's pins so CI can
+also detect a missing or moved tag. Review geometry changes separately
+against the conformance fixtures and document them in the release notes.

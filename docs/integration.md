@@ -68,6 +68,20 @@ cc -std=c11 examples/integration/layout.c -Icore/include -Lcore/target/release \
 
 C++ applications can include the same [C ABI header](../core/include/linefont.h). The [0.0.1 release](https://github.com/SABERBIRD/lineFONT/releases/tag/v0.0.1) also provides a prebuilt Linux x86-64 library and header.
 
+## Pinning an editor build
+
+Choose one tested engine per editor build. Install the exact release archive,
+commit the application lockfile and use `npm ci` or `cargo build --locked`.
+For Python, pin the wheel and its hash. For native builds, ship the matching
+headers and shared library together and load that specific library. Avoid
+a shared, auto-updated system copy. Independent applications can upgrade
+separately. Two native versions in one process can conflict.
+
+Reading an older font does not guarantee identical line breaks or strokes.
+Before upgrading, reopen representative drawings and compare saved commands,
+metrics and missing characters. If placement changes, keep the saved geometry
+for display and export until the user explicitly chooses to reflow the text.
+
 ## Layout and editing contract
 
 Pass the whole visible string and an ordered stack of immutable fonts. The JS
