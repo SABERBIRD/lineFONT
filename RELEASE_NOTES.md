@@ -1,9 +1,10 @@
 # lineFONT release notes
 
-## 0.0.3 (unreleased)
+## 0.0.3
 
-- Imports SVG 1.1 and LibreCAD LFF fonts in the preview and CLI. Includes NormStroke under CC0 and Relief SingleLine under OFL, with provenance and notices.
-
+- Includes NormStroke under CC0 and Relief SingleLine under OFL, with provenance and notices.
+- Measures active italic strokes and overhangs per line. Fixed-width text wraps without squeezing. Check `overflowLines` for oversized glyphs. Automatic width includes bearings and no longer has a two-unit minimum.
+- Adds inscription style and alignment controls. Keeps both existing .lint formats and all five complete-block rules.
 - Imports edited SVG glyph paths into the offline viewer and exports validated .lint fonts.
 - Exports flattened fonts while preserving resolved glyph advances and anchors.
 - Adds a typed Rust layout request constructor and external integration examples.

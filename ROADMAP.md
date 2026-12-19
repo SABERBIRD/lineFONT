@@ -1,21 +1,16 @@
 # lineFONT roadmap
 
-## Next release: 0.0.3
+## Release 0.0.3
 
-Branch `003` already includes the SVG glyph workflow (21, 22, 25), font
-contribution checks (24), integration work (26, 27, 39) and batch CLI (40).
-Verify these before release. Whole-font import (33) is implemented on this
-branch and excluded from the release.
+Branch `003` retains both .lint profiles and five complete blocks. The
+single-glyph workflow ships independently of the whole-font importer.
+See [release notes](RELEASE_NOTES.md) and [integration matrix](docs/integration.md).
 
-1. Keep both existing .lint profiles, M/L/C and M/L/C/Q/T/S/A, and the five
-   complete blocks. No schema changes are planned.
-2. Exclude whole-font import (33) while retaining the single-glyph workflow.
-   Check the core, preview, CLI, tests, packaging and release notes together.
-3. Fix overflow without squeezing glyphs. Verify italic layout and justification
-   against the cases below. Preserve placed strokes through export.
-4. Run geometry and installation checks (17, 38, 41). Confirm what performance
-   measurements exist before relying on item 19. Verify the bundled fonts
-   cover U+00B7 in the example in item 28 or report the missing symbol.
+The library and offline viewer have automated placement and export checks.
+The originating external editor is outside this repository. Reproduction
+in that editor and verification of its own document transforms remain open.
+Only Relief SingleLine supplies U+00B7 among the four bundled fonts.
+Use it after the two bagLING fonts for the full sample in item 28.
 
 Version 1.0 is a later milestone. Automated geometry checks are required
 for 1.0. Physical tests (28) are optional.
@@ -32,8 +27,8 @@ accounts or manual signing. For Linux x86-64, attach the tested Python wheel
 and C/C++ archive with CMake support from the 003 workflow to the release
 instead of repacking a C-only archive. Verify the published downloads (38).
 
-- [ ] **38. Release integration checks.** Run documented examples in clean consumer projects. JS installs the tarball, Rust consumes the crate and C compiles against public headers and the library. Check glyph counts, missing clusters and strokes, plus the version table and instructions against tagged artifacts.
-- [ ] **41. Integration support matrix.** For each released package, document language, OS, architecture, installation command and verified minimal example. Update the table based on clean installation checks (38).
+- [x] **38. Release integration checks.** Run documented examples in clean consumer projects. JS installs the tarball, Rust consumes the crate and C compiles against public headers and the library. Check glyph counts, missing clusters and strokes, plus the version table and instructions against tagged artifacts.
+- [x] **41. Integration support matrix.** For each released package, document language, OS, architecture, installation command and verified minimal example. Update the table based on clean installation checks (38).
 
 ## Compatibility and maintenance
 
@@ -84,7 +79,7 @@ font before proceeding. Never silently substitute a font or change layout.
 - [ ] **20. Version compatibility.** Cover geometry, metrics, unknown fields and document reproduction.
 - [ ] **16. Unicode policy.** Record the data version, update process and unsupported-cluster behavior.
 - [ ] **15. Diacritic corpus.** Cover NFC/NFD, multiple marks, uppercase and lowercase, and a nonzero baseline.
-- [ ] **17. Reproducible layout (required for 1.0).** Run the fixtures in `examples/conformance/` through Rust, JS/WASM and C. For control glyphs at 2, 3 and 4 mm, compare stroke coordinates, bounds, advances and caret positions against independently calculated expectations within stated tolerances. Check stroke order and pen lifts exactly.
+- [x] **17. Reproducible layout (required for 1.0).** Run the fixtures in `examples/conformance/` through Rust, JS/WASM and C. For control glyphs at 2, 3 and 4 mm, compare stroke coordinates, bounds, advances and caret positions against independently calculated expectations within stated tolerances. Check stroke order and pen lifts exactly.
 - [ ] **35. Separate preview build.** Move the browser entry point and modules into `apps/preview/`. Replace regex-based import/export rewriting with module bundling. Test the installed CLI, a self-contained HTML file opened offline via file://, and matching card geometry in HTML and SVG.
 - [ ] **36. Core and ABI boundary.** Move JSON dispatch, buffer management and thread state out of `core/src/lib.rs`. Check public signatures, responses and diagnostics against the item 17 corpus.
 - [ ] **18. Limits and fuzzing.** Cover malformed files, composites, command counts, time and memory.
@@ -138,7 +133,7 @@ The editor decides how to present the error. Never silently drop text.
 - **32. Inscription DXF.** Leave DXF export to the host application. Keep providing positioned glyph strokes through the layout API.
 
 - **33. Whole-font import.** Omit the SVG font and LibreCAD LFF importers from the core, CLI and preview. Keep single-glyph SVG template import (22). Revisit whole-font import if a user needs it.
-  The branch implementation converts Hershey Text-compatible SVG and LibreCAD LFF in the CLI and offline viewer, previews strokes and missing characters, reports losses and requires permission to omit incomplete blocks. Preserve the provenance and reproducibility of the NormStroke and Relief conversions.
+  Historical commit `f07b425` converts Hershey Text-compatible SVG and LibreCAD LFF in the CLI and offline viewer, previews strokes and missing characters, reports losses and requires permission to omit incomplete blocks. Preserve the provenance and reproducibility of the NormStroke and Relief conversions.
 
 ## Completed
 
@@ -164,4 +159,4 @@ The editor decides how to present the error. Never silently drop text.
 - [x] **12. JSON Schema.** Structural schema and a defined boundary for geometry validation.
 - [x] **13. Structured diagnostics.** Error code, field path, glyph Unicode and command position.
 - [x] **14. Language coverage.** Alphabets, combining marks, direct and composed glyphs, and missing characters.
-- [x] **19. Performance measurement.** Large texts and collections, font registration, lookup and layout.
+- [x] **19. Performance measurement.** Run `node tools/measure-layout.mjs` after building for local medians. No historical baseline is checked in. Large texts and collections, font registration, lookup and layout.

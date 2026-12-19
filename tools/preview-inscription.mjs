@@ -10,7 +10,7 @@ export function layoutInscription(fonts, text, options) {
   const pageHeight = height + 2 * padding;
   return {
     commands: result.glyphs.flatMap(({ commands }) => commands),
-    missing: result.missing,
+    missing: result.missing, overflowLines: result.overflowLines,
     stroke, x: x - padding, y: y - padding, width: pageWidth, height: pageHeight,
   };
 }
@@ -22,7 +22,7 @@ export function inscriptionSvg({ commands, stroke, x, y, width, height }) {
 }
 
 // Each open SVG subpath maps to an open PDF subpath with the same stroke.
-function inscriptionPdf({ commands, stroke, x, y, width, height }) {
+export function inscriptionPdf({ commands, stroke, x, y, width, height }) {
   const pointsPerMm = 72 / 25.4;
   const unit = Math.max(1, Math.ceil(Math.max(width, height) * pointsPerMm / 14400));
   const scale = pointsPerMm / unit;
@@ -86,7 +86,7 @@ function setupInscription(getFonts, t, errorDetail) {
     try {
       const values = new FormData(form);
       const options = Object.fromEntries(
-        [...values].filter(([, value]) => value !== "").map(([key, value]) => [key, Number(value)]),
+        [...values].filter(([, value]) => value !== "").map(([key, value]) => [key, ["alignment", "style"].includes(key) ? value : Number(value)]),
       );
       inscription = layoutInscription(getFonts(), input.value, options);
       svg = inscriptionSvg(inscription);
@@ -95,6 +95,9 @@ function setupInscription(getFonts, t, errorDetail) {
       status.textContent = inscription.missing.length
         ? t("Missing characters · ") + inscription.missing.map(formatCluster).join(", ")
         : t("All characters in this sample are supported.");
+      if (inscription.overflowLines.length)
+        status.textContent += " · " + t("Overflow on lines ") +
+          inscription.overflowLines.map(i => i + 1).join(", ");
       save.disabled = savePdf.disabled = false;
     } catch (error) {
       status.textContent = t("Cannot render the inscription · ") + errorDetail(error);

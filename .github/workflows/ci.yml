@@ -48,8 +48,12 @@ jobs:
       - name: Check installation of the packed package
         run: |
           tarball="$(realpath ./*.tgz)"
+          repo="$PWD"
           cd "$(mktemp -d)"
           npm install --ignore-scripts "$tarball"
+          cp "$repo/examples/integration/layout.mjs" .
+          node layout.mjs | grep -Fx '14 []'
+          test ! -e node_modules/.bin/linefont-import
           npx --no-install linefont-preview node_modules/@saberbird/linefont/examples/conformance/primary.lint 'Ї😀' > specimen.svg
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
@@ -78,18 +82,20 @@ jobs:
           cargo +1.100.0 add serde_json@1
           cp "$repo/examples/integration/layout.rs" src/main.rs
           cargo +1.100.0 run --quiet -- "$repo/examples/SingleGlyph.lint" | grep -Fx 'glyphs=1 missing=0'
-          cd "$consumer"
-          tar -czf native.tar.gz -C "$repo/core/target/release" liblinefont.so -C "$repo/core/include" linefont.h
-          mkdir native
-          tar -xzf native.tar.gz -C native
-          cc -std=c11 "$repo/examples/integration/layout.c" -Inative -Lnative \
-            -Wl,-rpath,"$consumer/native" -llinefont $(pkg-config --cflags --libs json-c) -o layout
-          ./layout "$repo/examples/SingleGlyph.lint" | python3 -c 'import json,sys; r=json.load(sys.stdin)["ok"]; assert not r["missing"] and r["glyphs"][0]["commands"]'
-      - name: Package and check native consumers
-        run: |
+          mkdir src/bin
+          cp "$repo/tests/conformance.rs" src/bin/
+          cargo +1.100.0 build --bin conformance
+          export LINEFONT_RUST="$PWD/target/debug/conformance"
+          cd "$repo"
           tools/package-native.sh native-packages
           unpacked="$(mktemp -d)"
           tar -xzf native-packages/linefont-linux-x86_64.tar.gz -C "$unpacked"
+          cc -std=c11 examples/integration/layout.c -I"$unpacked" -L"$unpacked" \
+            -Wl,-rpath,"$unpacked" -llinefont $(pkg-config --cflags --libs json-c) -o "$unpacked/layout"
+          "$unpacked/layout" examples/SingleGlyph.lint | python3 -c 'import json,sys; r=json.load(sys.stdin)["ok"]; assert len(r["glyphs"])==1 and not r["missing"] and r["glyphs"][0]["commands"]'
+          cc -std=c11 tests/conformance.c -I"$unpacked" -L"$unpacked" \
+            -Wl,-rpath,"$unpacked" -llinefont -o "$unpacked/check"
+          LINEFONT_C="$unpacked/check" node --test tests/conformance.test.mjs
           cmake -S examples/integration/cpp -B "$unpacked/build" -Dlinefont_DIR="$unpacked"
           cmake --build "$unpacked/build"
           "$unpacked/build/layout" examples/SingleGlyph.lint
@@ -101,7 +107,7 @@ jobs:
           name: linefont-native-linux-x86_64
           path: native-packages/
       - name: Publish verified release assets
-        if: github.event_name == 'push' && github.ref == 'refs/tags/v0.0.2'
+        if: github.event_name == 'push' && github.ref == 'refs/tags/v0.0.3'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -111,5 +117,9 @@ jobs:
             exit 0
           fi
           zip linefont-fonts.zip fonts/*/*.lint fonts/*/README.md fonts/*/source.json LICENSES/*.txt
-          tar -czf linefont-linux-x86_64.tar.gz -C core/target/release liblinefont.so -C "$GITHUB_WORKSPACE/core/include" linefont.h -C "$GITHUB_WORKSPACE" LICENSE THIRD_PARTY.txt
-          gh release create "$GITHUB_REF_NAME" ./*.tgz linefont-fonts.zip linefont-linux-x86_64.tar.gz core/target/wasm32-unknown-unknown/release/linefont.wasm --verify-tag --title "lineFONT $GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md
+          gh release create "$GITHUB_REF_NAME" ./*.tgz linefont-fonts.zip native-packages/*.tar.gz native-packages/*.whl core/target/wasm32-unknown-unknown/release/linefont.wasm --verify-tag --title "lineFONT $GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md
+          downloads="$(mktemp -d)"
+          gh release download "$GITHUB_REF_NAME" --dir "$downloads"
+          for asset in ./*.tgz linefont-fonts.zip native-packages/*.tar.gz native-packages/*.whl core/target/wasm32-unknown-unknown/release/linefont.wasm; do
+            cmp "$asset" "$downloads/$(basename "$asset")"
+          done

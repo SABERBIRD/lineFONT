@@ -32,7 +32,6 @@
   "bin": {
     "linefont-validate": "./tools/validate-linefont.mjs",
     "linefont-preview": "./tools/preview-linefont.mjs",
-    "linefont-import": "./tools/import-linefont.mjs",
     "linefont-layout": "./tools/layout-linefont.mjs",
     "linefont-coverage": "./tools/coverage-linefont.mjs"
   },
@@ -53,7 +52,6 @@
     "ROADMAP.md",
     "tools/validate-linefont.mjs",
     "tools/layout-linefont.mjs",
-    "tools/import-linefont.mjs",
     "LICENSES/",
     "THIRD_PARTY.txt",
     "tools/preview-*.mjs",

@@ -4,7 +4,7 @@ Start with [SingleGlyph.lint](../examples/SingleGlyph.lint). It contains Ґ unde
 
 Use `linefont/1` for M/L/C paths readable by release 0.0.1. Use `linefont/0.0.2` for paths with Q/T/S/A in release 0.0.2. [Curve example](../examples/Curves.lint) · [JSON Schema](../spec/linefont.schema.json)
 
-From the 0.0.2 repository root with Node 22.12+, validate a working copy and inspect it.
+From the 0.0.3 repository root with Node 22.12+, validate a working copy and inspect it.
 
 ```sh
 npm ci
@@ -70,33 +70,11 @@ original if you want to edit its component references later.
 | --- | --- | --- |
 | [bagLING Ukrainian & English](../fonts/bagLING-UA-EN/README.md) | Ukrainian and English letters, digits and technical symbols | CC BY 4.0 |
 | [bagLING Greek Letters](../fonts/bagLING-Greek-Letters/README.md) | Greek letters and selected combining marks | CC BY 4.0 |
+| [Norm Stroke](../fonts/NormStroke/README.md) | Latin and Greek technical lettering | CC0 1.0 |
+| [Relief SingleLine](../fonts/ReliefSingleLine/README.md) | Latin lettering and punctuation including U+00B7 | OFL 1.1 |
 
 For exact code points, inspect the .lint glyph keys or use the
-[coverage CLI](integration.md#coverage-and-validation-002-checkout).
-
-## Import a whole font
-
-Use **Import a whole font** in the offline preview, or run `linefont-import`.
-Both accept Hershey Text-compatible SVG 1.1 fonts and UTF-8 LibreCAD LFF.
-The SVG importer reads one font with path-based glyphs, flips its Y axis and
-preserves horizontal advances. Set a cap height override if the SVG omits
-`cap-height`. SVG kerning, alternate glyphs and multi-character mappings
-are reported as conversion losses. LFF uses cap height 9 by default,
-expands glyph references and derives advances from rightmost ink plus
-letter spacing. Both formats approximate arcs as cubic Béziers.
-
-An incomplete required block prevents export by default. Add the missing
-glyphs in the source and reimport, or choose **Omit incomplete blocks**.
-The preview reports which blocks were removed and which characters the
-result cannot render in your sample. The converter also accepts author,
-license and source metadata.
-
-```sh
-node tools/import-linefont.mjs --omit-incomplete --author octycs --license CC0-1.0 \
-  --source-url https://github.com/octycs/norm-stroke \
-  --source-version e4f7be3ee482d3026f19b7afae88c1e0c193316a \
-  fonts/NormStroke/source/NormStroke.svg > /tmp/NormStroke.lint
-```
+[coverage CLI](integration.md#coverage-and-validation-003-checkout).
 
 For a bundled font, use the upstream licensing terms and record provenance
 in `fonts/<family>/source.json`. See the existing imports for examples.

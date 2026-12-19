@@ -1,6 +1,4 @@
 mod diagnostic;
-mod font_import;
-mod lff_import;
 mod svg_import;
 pub use diagnostic::Diagnostic;
 mod geometry;
@@ -824,78 +822,72 @@ impl Engine {
             }
             tokens.push((byte, cluster, nfc, selected, advance, style));
         }
-        let mut left_inset = 0.0_f64;
-        let mut right_inset = 0.0_f64;
-        if r.wrap_width.is_some() {
-            for (_, _, _, selected, advance, style) in &tokens {
-                if let Some((fi, shape)) = selected {
-                    let font = &self.fonts[*fi].font;
-                    let scale = r.height / font.metrics.cap_height;
-                    let shear = if style == "italic" && font.style != "italic" {
-                        15.0_f64.to_radians().tan()
-                    } else {
-                        0.0
-                    };
-                    for command in &shape.commands {
-                        for point in command.values.chunks_exact(2) {
-                            let x = scale * (point[0] + shear * (font.metrics.baseline - point[1]));
-                            left_inset = left_inset.max(-x);
-                            right_inset = right_inset.max(x - advance);
-                        }
+        // Resolve style once. Measure the same strokes that will be placed.
+        let mut spans = Vec::with_capacity(tokens.len());
+        for (_, _, _, selected, advance, style) in &mut tokens {
+            let mut span = Span(0., *advance);
+            if let Some((fi, shape)) = selected {
+                let font = &self.fonts[*fi].font;
+                let scale = r.height / font.metrics.cap_height;
+                let shear = if style == "italic" && font.style != "italic" {
+                    15.0_f64.to_radians().tan()
+                } else {
+                    0.
+                };
+                for command in &mut shape.commands {
+                    for point in command.values.chunks_exact_mut(2) {
+                        let dy = (point[1] - font.metrics.baseline) * scale;
+                        point[0] = point[0] * scale - shear * dy;
+                        point[1] = r.height + dy;
                     }
                 }
+                if let Some(b) = ink_bounds(&shape.commands)? {
+                    span = span.union(0., Span(b.x, b.x + b.width));
+                }
+            }
+            spans.push(span);
+        }
+        // Suffix spans keep word lookahead linear even for a long unbroken word.
+        let mut words = spans.clone();
+        for i in (1..tokens.len()).rev() {
+            if !tokens[i].1.chars().all(char::is_whitespace)
+                && !tokens[i - 1].1.chars().all(char::is_whitespace)
+            {
+                words[i - 1] = spans[i - 1].union(tokens[i - 1].4 + r.letter_spacing, words[i]);
             }
         }
-        if let Some(width) = r.wrap_width {
-            let insets = left_inset + right_inset;
-            if insets > width * 0.5 {
-                left_inset *= width * 0.5 / insets;
-                right_inset *= width * 0.5 / insets;
-            }
-        }
-        let content_limit = r.wrap_width.map(|width| width - left_inset - right_inset);
-        let mut word_width = vec![0.0; tokens.len()];
-        let mut run = 0.0;
-        let mut in_word = false;
-        for i in (0..tokens.len()).rev() {
-            if tokens[i].1.chars().all(char::is_whitespace) {
-                run = 0.0;
-                in_word = false;
-            } else {
-                run = tokens[i].4 + if in_word { r.letter_spacing + run } else { 0.0 };
-                in_word = true;
-            }
-            word_width[i] = run;
-        }
+        let mut row_span = Span::default();
         let mut carets = vec![Position { x: 0.0, y: 0.0 }; normalized.encode_utf16().count() + 1];
         let mut glyphs = Vec::new();
         let mut missing = BTreeSet::new();
-        let (mut x, mut line, mut widest, mut offset) = (0.0_f64, 0_usize, 0.0_f64, 0_usize);
+        let (mut x, mut line, mut offset) = (0.0_f64, 0_usize, 0_usize);
         let mut line_widths = Vec::new();
         let mut soft_wraps = Vec::new();
         let mut line_start = true;
-        for (i, (_, cluster, nfc, selected, advance, style)) in tokens.iter().enumerate() {
+        let mut word_start = true;
+        let mut ink_ends = vec![0.0_f64];
+        for (i, (_, cluster, nfc, selected, advance, style)) in tokens.iter_mut().enumerate() {
             let gap = if line_start { 0.0 } else { r.letter_spacing };
-            if let Some(limit) = content_limit {
-                let word_start = i == 0 || tokens[i - 1].1.chars().all(char::is_whitespace);
+            if let Some(limit) = r.wrap_width {
                 if *cluster != "\n"
                     && !line_start
-                    && (x + gap + advance > limit + 1e-9
+                    && (row_span.union(x + gap, spans[i]).width() > limit + 1e-9
                         || (word_start
-                            && word_width[i] <= limit
-                            && x + gap + word_width[i] > limit + 1e-9))
+                            && words[i].width() <= limit + 1e-9
+                            && row_span.union(x + gap, words[i]).width() > limit + 1e-9))
                 {
-                    widest = widest.max(x);
-                    line_widths.push(x);
+                    line_widths.push(std::mem::take(&mut row_span));
                     soft_wraps.push(true);
                     x = 0.0;
                     line += 1;
+                    ink_ends.push(0.);
                     line_start = true;
                 }
             }
             if *cluster != "\n" && !line_start {
                 x += r.letter_spacing;
             }
+            word_start = cluster.chars().all(char::is_whitespace);
             let start = offset;
             let len = cluster.encode_utf16().count();
             for caret in carets.iter_mut().skip(offset).take(len) {
@@ -906,31 +898,26 @@ impl Engine {
             }
             offset += len;
             if *cluster == "\n" {
-                widest = widest.max(x);
-                line_widths.push(x);
+                line_widths.push(std::mem::take(&mut row_span));
                 soft_wraps.push(false);
                 x = 0.0;
                 line += 1;
+                ink_ends.push(0.);
                 line_start = true;
             } else {
                 let y = line as f64 * r.line_height + r.top;
                 let (font_index, commands) = if let Some((fi, shape)) = selected {
-                    let scale = r.height / self.fonts[*fi].font.metrics.cap_height;
-                    let baseline = self.fonts[*fi].font.metrics.baseline;
-                    let mut commands =
-                        shifted(&shape.commands, x, y + r.height - baseline * scale, scale);
-                    if style == "italic" && self.fonts[*fi].font.style != "italic" {
-                        let shear = 15.0_f64.to_radians().tan();
-                        for command in &mut commands {
-                            for point in command.values.chunks_exact_mut(2) {
-                                point[0] += shear * (y + r.height - point[1]);
-                            }
+                    let mut commands = std::mem::take(&mut shape.commands);
+                    for command in &mut commands {
+                        for point in command.values.chunks_exact_mut(2) {
+                            point[0] += x;
+                            point[1] += y;
                         }
                     }
                     (Some(*fi), commands)
                 } else {
                     missing.insert(nfc.clone());
-                    let w = advance * 0.75;
+                    let w = *advance * 0.75;
                     (
                         None,
                         vec![
@@ -969,7 +956,11 @@ impl Engine {
                     line,
                     commands,
                 });
-                x += advance;
+                if !word_start {
+                    ink_ends[line] = ink_ends[line].max(x + spans[i].1);
+                }
+                row_span = row_span.union(x, spans[i]);
+                x += *advance;
                 line_start = false;
             }
         }
@@ -977,20 +968,19 @@ impl Engine {
             x,
             y: line as f64 * r.line_height,
         };
-        widest = widest.max(x);
-        let width = r.wrap_width.unwrap_or(widest).max(2.0);
+        line_widths.push(row_span);
+        let width = r
+            .wrap_width
+            .unwrap_or_else(|| line_widths.iter().map(|s| s.width()).fold(0., f64::max));
         let height = (line + 1) as f64 * r.line_height;
-        line_widths.push(x);
         soft_wraps.push(false);
         let mut spaces = vec![Vec::new(); line + 1];
         let mut first_ink = vec![usize::MAX; line + 1];
         let mut last_ink = vec![0; line + 1];
-        let mut ink_ends = vec![0.0_f64; line + 1];
         for glyph in &glyphs {
             if !glyph.char.chars().all(char::is_whitespace) {
                 first_ink[glyph.line] = first_ink[glyph.line].min(glyph.start);
                 last_ink[glyph.line] = last_ink[glyph.line].max(glyph.end);
-                ink_ends[glyph.line] = glyph.x + glyph.advance;
             }
         }
         for glyph in &glyphs {
@@ -1005,15 +995,12 @@ impl Engine {
             .iter()
             .enumerate()
             .map(|(row, used)| {
-                let free = (width
-                    - left_inset
-                    - right_inset
-                    - if r.alignment == "justify" {
-                        ink_ends[row]
-                    } else {
-                        *used
-                    })
-                .max(0.0);
+                let right = if r.alignment == "justify" {
+                    ink_ends[row]
+                } else {
+                    used.1
+                };
+                let free = (width - right + used.0).max(0.);
                 match r.alignment.as_str() {
                     "center" => (free / 2.0, 0.0),
                     "right" => (free, 0.0),
@@ -1028,7 +1015,7 @@ impl Engine {
             .collect();
         for glyph in &mut glyphs {
             let (offset, extra) = adjustments[glyph.line];
-            let shift = left_inset
+            let shift = -line_widths[glyph.line].0
                 + offset
                 + extra * spaces[glyph.line].partition_point(|end| *end <= glyph.start) as f64;
             glyph.x += shift;
@@ -1041,45 +1028,15 @@ impl Engine {
         for (index, caret) in carets.iter_mut().enumerate() {
             let row = (caret.y / r.line_height).round() as usize;
             let (offset, extra) = adjustments[row];
-            caret.x += left_inset
+            caret.x += -line_widths[row].0
                 + offset
                 + extra * spaces[row].partition_point(|end| *end <= index) as f64;
         }
-        if let Some(limit) = r.wrap_width {
-            let mut extents = vec![(0.0_f64, 0.0_f64); line + 1];
-            for glyph in &glyphs {
-                for command in &glyph.commands {
-                    for point in command.values.chunks_exact(2) {
-                        extents[glyph.line].0 = extents[glyph.line].0.min(point[0]);
-                        extents[glyph.line].1 = extents[glyph.line].1.max(point[0]);
-                    }
-                }
-            }
-            let transforms: Vec<_> = extents
-                .iter()
-                .map(|(left, right)| {
-                    let span = right - left;
-                    let scale = if span > limit { limit / span } else { 1.0 };
-                    let shift = if *left < 0.0 { -left * scale } else { 0.0 };
-                    (scale, shift)
-                })
-                .collect();
-            for glyph in &mut glyphs {
-                let (scale, shift) = transforms[glyph.line];
-                glyph.x = glyph.x * scale + shift;
-                glyph.advance *= scale;
-                for command in &mut glyph.commands {
-                    for point in command.values.chunks_exact_mut(2) {
-                        point[0] = point[0] * scale + shift;
-                    }
-                }
-            }
-            for caret in &mut carets {
-                let row = (caret.y / r.line_height).round() as usize;
-                let (scale, shift) = transforms[row];
-                caret.x = caret.x * scale + shift;
-            }
-        }
+        let overflow_lines = line_widths
+            .iter()
+            .enumerate()
+            .filter_map(|(i, span)| (span.width() > width + 1e-9).then_some(i))
+            .collect();
         let (mut min_x, mut min_y, mut max_x, mut max_y) = (0.0_f64, 0.0_f64, width, height);
         for glyph in &glyphs {
             for command in &glyph.commands {
@@ -1103,6 +1060,7 @@ impl Engine {
             width,
             height,
             lines: line + 1,
+            overflow_lines,
             missing: missing.into_iter().collect(),
         })
     }
@@ -1182,6 +1140,16 @@ pub struct Rect {
     pub width: f64,
     pub height: f64,
 }
+#[derive(Clone, Copy, Default)]
+struct Span(f64, f64);
+impl Span {
+    fn width(self) -> f64 {
+        self.1 - self.0
+    }
+    fn union(self, x: f64, other: Self) -> Self {
+        Self(self.0.min(x + other.0), self.1.max(x + other.1))
+    }
+}
 #[derive(Serialize)]
 pub struct Layout {
     pub bounds: Rect,
@@ -1190,6 +1158,8 @@ pub struct Layout {
     pub width: f64,
     pub height: f64,
     pub lines: usize,
+    #[serde(rename = "overflowLines")]
+    pub overflow_lines: Vec<usize>,
     pub missing: Vec<String>,
 }
 thread_local! { static ENGINE: std::cell::RefCell<Option<Engine>> = const { std::cell::RefCell::new(None) }; }
@@ -1242,14 +1212,6 @@ fn request(value: Value) -> Result<Value> {
             )
             .map_err(|e| e.to_string().into())
         }),
-        Some("importLffFont") => lff_import::lff_font(
-            value["source"].as_str().ok_or("Expected LFF source")?,
-            &value["options"],
-        ),
-        Some("importSvgFont") => font_import::svg_font(
-            value["source"].as_str().ok_or("Expected SVG source")?,
-            &value["options"],
-        ),
         Some("importSvgPaths") => {
             let paths =
                 serde_json::from_value(value["paths"].clone()).map_err(|e| e.to_string())?;

@@ -6,7 +6,7 @@ lineFONT lays out single-line vector fonts for technical drawings, plotters and 
 | --- | --- |
 | Use lineFONT in an application | [Install the library and run a JS, Rust or C example](docs/integration.md) |
 | Create or contribute a font | [Choose a starter glyph, edit it and validate the font](docs/font-authors.md) |
-| View a font | [Generate a printable SVG or an interactive offline HTML preview](docs/preview.md) (0.0.2 checkout) |
+| View a font | [Generate a printable SVG or an interactive offline HTML preview](docs/preview.md) (0.0.3 checkout) |
 
 ## Which version do I need?
 
@@ -14,7 +14,7 @@ lineFONT lays out single-line vector fonts for technical drawings, plotters and 
 | --- | --- | --- |
 | [0.0.1 release](https://github.com/SABERBIRD/lineFONT/releases/tag/v0.0.1) | `linefont/1` | Layout with M/L/C strokes, validator, two bundled fonts |
 | [0.0.2 release](https://github.com/SABERBIRD/lineFONT/releases/tag/v0.0.2) | `linefont/1`, `linefont/0.0.2` | Also supports Q/T/S/A curves, polyline output, coverage reports and the preview CLI |
-| 0.0.3 development checkout | `linefont/1`, `linefont/0.0.2` | Adds SVG glyph import, flattened font export and a typed Rust layout constructor |
+| [0.0.3 release](https://github.com/SABERBIRD/lineFONT/releases/tag/v0.0.3) | `linefont/1`, `linefont/0.0.2` | Adds SVG glyph import, flattened font export, overflow reporting, batch CLI, Python and C++ packages |
 
 A font's own `version` describes the artwork. Its `format` selects the file syntax. [Release notes](RELEASE_NOTES.md) · [Format specification](spec/FORMAT.md) · [Roadmap](ROADMAP.md)
 
@@ -23,7 +23,7 @@ A font's own `version` describes the artwork. Its `format` selects the file synt
 Install the released package with Node 22.12 or newer. Run the following JavaScript as an ES module.
 
 ```sh
-npm install https://github.com/SABERBIRD/lineFONT/releases/download/v0.0.2/saberbird-linefont-0.0.2.tgz
+npm install https://github.com/SABERBIRD/lineFONT/releases/download/v0.0.3/saberbird-linefont-0.0.3.tgz
 ```
 
 ```js

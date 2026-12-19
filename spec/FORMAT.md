@@ -173,11 +173,15 @@ moving components between fonts or altering character codes. Runs must be
 sorted and nonoverlapping, with at most 10,000 entries. Applications parse
 their own Markdown or other markup into text and ranges before layout.
 
-A fixed width accounts for left and right overhangs after synthetic shear.
-The overhang allowance occupies at most half the width. Wrapping and
-alignment use the remainder. If a single grapheme exceeds the whole width,
-horizontal scaling fits its line and caret positions while preserving
-all strokes.
+Starting with engine 0.0.3, each line spans its advances and the actual
+stroke extrema after variant selection, composition and shear. A negative
+left bearing shifts the cell origin and carets right. Automatic width is
+the widest span (zero for empty text). Fixed width retains the exact
+request, including widths below two units. If a grapheme still overflows,
+the engine preserves its proportions, advances and caret spacing. It reports
+zero-based line numbers in `overflowLines` (Rust `overflow_lines`). Callers
+may widen the frame, clip or warn. Previous releases could compress a line.
+This changes layout results without changing the two font formats.
 
 [Standard contributions](CONTRIBUTIONS.md) · [Conformance fixtures](../examples/conformance/)
 

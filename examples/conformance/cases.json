@@ -58,6 +58,48 @@
           }
         ]
       }
+    },
+    {
+      "name": "composed Ї at 2 mm",
+      "fonts": ["primary.lint"],
+      "request": { "text": "Ї", "height": 2, "lineHeight": 3.0, "top": 0.4 },
+      "expected": {
+        "width": 1.6, "height": 3.0, "lines": 1, "overflowLines": [],
+        "bounds": { "x": 0, "y": 0, "width": 1.6, "height": 3.0 },
+        "missing": [], "caretsX": [0, 1.6],
+        "glyphs": [
+          { "range": [0, 1], "fontIndex": 0, "advance": 1.6,
+            "commands": [["M", 0.4, 0.4], ["L", 0.4, 2.4], ["M", 0.2, 0], ["L", 0.6, 0]] }
+        ]
+      }
+    },
+    {
+      "name": "composed Ї at 3 mm",
+      "fonts": ["primary.lint"],
+      "request": { "text": "Ї", "height": 3, "lineHeight": 4.5, "top": 0.6 },
+      "expected": {
+        "width": 2.4, "height": 4.5, "lines": 1, "overflowLines": [],
+        "bounds": { "x": 0, "y": 0, "width": 2.4, "height": 4.5 },
+        "missing": [], "caretsX": [0, 2.4],
+        "glyphs": [
+          { "range": [0, 1], "fontIndex": 0, "advance": 2.4,
+            "commands": [["M", 0.6, 0.6], ["L", 0.6, 3.6], ["M", 0.3, 0], ["L", 0.9, 0]] }
+        ]
+      }
+    },
+    {
+      "name": "composed Ї at 4 mm",
+      "fonts": ["primary.lint"],
+      "request": { "text": "Ї", "height": 4, "lineHeight": 6.0, "top": 0.8 },
+      "expected": {
+        "width": 3.2, "height": 6.0, "lines": 1, "overflowLines": [],
+        "bounds": { "x": 0, "y": 0, "width": 3.2, "height": 6.0 },
+        "missing": [], "caretsX": [0, 3.2],
+        "glyphs": [
+          { "range": [0, 1], "fontIndex": 0, "advance": 3.2,
+            "commands": [["M", 0.8, 0.8], ["L", 0.8, 4.8], ["M", 0.4, 0], ["L", 1.2, 0]] }
+        ]
+      }
     }
   ]
 }

@@ -16,8 +16,13 @@ const source = await readFile(
 const font = parseFont(source);
 const options = { text: "A", height: 10, top: 0, lineHeight: 12 };
 const withPath = (d) => ({ ...font, glyphs: { "0041": { d } } });
-const draw = (d, settings = {}) =>
-  layout([withPath(d)], { ...options, ...settings }).glyphs[0].commands;
+// Test curve geometry relative to the cell origin, including negative bearings.
+function draw(d, settings = {}) {
+  const glyph = layout([withPath(d)], { ...options, ...settings }).glyphs[0];
+  return glyph.commands.map(({ code, values }) => ({
+    code, values: values.map((v, i) => v - (i % 2 ? glyph.y : glyph.x)),
+  }));
+}
 
 test("version gate, typed field paths and zero-based source command indices", () => {
   assert.equal(font.glyphs["039F"].d, JSON.parse(source).glyphs["039F"].d);

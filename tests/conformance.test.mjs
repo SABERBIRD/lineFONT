@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
 import test from "node:test";
 import { layout, parseFont } from "../dist/index.js";
 
@@ -26,6 +27,17 @@ for (const fixture of cases) {
       ),
     );
     const actual = layout(fonts, fixture.request);
+    for (const key of ["bounds", "width", "height", "lines", "overflowLines"]) {
+      if (key in fixture.expected) compare(actual[key], fixture.expected[key]);
+    }
+    for (const [name, exe] of [["C", process.env.LINEFONT_C], ["Rust", process.env.LINEFONT_RUST]]) {
+      if (!exe) continue;
+      const input = [{ op: "fonts", fonts }, { op: "layout", ...fixture.request }]
+        .map(value => JSON.stringify(value)).join("\n") + "\n";
+      const output = execFileSync(exe, { input, encoding: "utf8" }).trim().split("\n");
+      const result = JSON.parse(output.at(-1));
+      compare(name === "C" ? result.ok : result, actual);
+    }
     assert.deepEqual(actual.missing, fixture.expected.missing);
     close(
       actual.carets.map(({ x }) => x),
@@ -45,4 +57,12 @@ for (const fixture of cases) {
       });
     });
   });
+}
+
+// Compare all returned geometry, including Y positions and logical bounds.
+function compare(actual, expected) {
+  if (typeof expected === "number") return close([actual], [expected]);
+  if (expected === null || typeof expected !== "object") return assert.equal(actual, expected);
+  assert.deepEqual(Object.keys(actual).sort(), Object.keys(expected).sort());
+  for (const key of Object.keys(expected)) compare(actual[key], expected[key]);
 }

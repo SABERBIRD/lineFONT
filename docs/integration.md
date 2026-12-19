@@ -1,10 +1,26 @@
 # Integrate lineFONT
 
+## 0.0.3 support matrix
+
+Download the named files from [v0.0.3](https://github.com/SABERBIRD/lineFONT/releases/tag/v0.0.3).
+The examples use the matching checkout. CI verifies Ubuntu 24.04 x86-64.
+Other targets have no prebuilt native package in this release.
+
+| Language and runtime | Installation | Example |
+| --- | --- | --- |
+| JS/TS, Node 22.12+ (tested on 24) | `npm install ./saberbird-linefont-0.0.3.tgz` | `node examples/integration/layout.mjs` in the installed package |
+| Rust 1.100 | `cargo add linefont --git https://github.com/SABERBIRD/lineFONT --tag v0.0.3` | [Rust consumer](../examples/integration/layout.rs) |
+| C11, C++17, glibc | `tar xzf linefont-linux-x86_64.tar.gz` | [C](../examples/integration/layout.c), [CMake](../examples/integration/cpp/) |
+| Python 3.9+, glibc | `python -m pip install ./linefont-0.0.3-py3-none-linux_x86_64.whl` | `python examples/integration/layout.py examples/conformance` |
+
+The JS archive embeds the same engine as the standalone `linefont.wasm`.
+The font archive contains all four families and their notices.
+
 ## JavaScript and TypeScript
 
 Use Node 22.12+ or a browser bundler with ES modules and WebAssembly. The package includes TypeScript declarations and a synchronous WASM engine. Import each bundled font by its public subpath. For an external .lint file, pass its UTF-8 text to `parseFont`. Keep the same font stack while editing text.
 
-For **released 0.0.2**, follow the [README installation and first layout](../README.md#first-layout-in-javascript). To try the **0.0.3 development checkout**, run these commands from its root. The checkout includes generated fonts and WASM.
+For **released 0.0.3**, follow the [README installation and first layout](../README.md#first-layout-in-javascript). To try the **0.0.3 checkout**, run these commands from its root. The checkout includes generated fonts and WASM.
 
 ```sh
 npm ci
@@ -21,7 +37,7 @@ To regenerate the font wrappers and WASM after changing their sources, install t
 
 The example produces 14 glyphs with no missing clusters in the README example.
 
-## Rust (0.0.3 development checkout)
+## Rust (0.0.3 checkout)
 
 From the repository root, create a separate Cargo application using the local crate. Use the Rust version in [rust-toolchain.toml](../core/rust-toolchain.toml).
 
@@ -35,7 +51,7 @@ cp "$repo/examples/integration/layout.rs" src/main.rs
 cargo run -- "$repo/examples/SingleGlyph.lint"
 ```
 
-For a Git dependency, replace the local Cargo command with `cargo add linefont --git https://github.com/SABERBIRD/lineFONT --branch 003`. Pin a tested commit for reproducible builds. The typed `LayoutRequest::new(text, height)` defaults to upright left-aligned text at the origin, with line height 1.8 times the capital height. Override public fields for wrapping or other layout options.
+For a Git dependency, replace the local Cargo command with `cargo add linefont --git https://github.com/SABERBIRD/lineFONT --tag v0.0.3`. Pin a tested commit for reproducible builds. The typed `LayoutRequest::new(text, height)` defaults to upright left-aligned text at the origin, with line height 1.8 times the capital height. Override public fields for wrapping or other layout options.
 
 The [Rust example](../examples/integration/layout.rs) loads the font, creates an independent engine and prints `glyphs=1 missing=0`.
 
@@ -70,6 +86,19 @@ commands in object-local coordinates, applying the object transform once.
 `width`, `height` and `lines` describe the logical layout; `bounds` also
 encloses stroke control points. Use the returned carets for editing and the
 same layout for screen rendering, measurements and vector export.
+Inspect `overflowLines` before clipping. In 0.0.3 an oversized glyph keeps
+its original proportions. See [layout behavior](../spec/FORMAT.md#style-and-layout).
+
+For reproducible documents, save the engine version, exact ordered font files
+(including extension fields), text, style ranges and all request values,
+units, frame origin, padding and transform. Keep placed commands for exact
+replay across engine upgrades. Check fonts and missing clusters before
+export. If a file is absent or its fingerprint differs, ask before changing
+the stack. Apply the document transform once to the placed commands. The
+inscription viewer adds page margins without drawing a frame. PDF converts
+millimetres to points and rounds to eight decimal places. Arc conversion
+and optional polyline output are approximations. See the [round-trip
+test](../tests/placement.test.mjs).
 
 ## Native request lifecycle
 
@@ -121,7 +150,7 @@ including interior cubic extrema. An empty path or isolated moves return
 and pen diameter belong to the consumer. The Rust equivalent is
 `linefont::ink_bounds`; C and WASM accept `{"op":"inkBounds","commands":[...]}`.
 
-## Coverage and validation (0.0.2 checkout)
+## Coverage and validation (0.0.3 checkout)
 
 `coverage(fonts, text)`, Rust `Engine::coverage`, and the native `coverage`
 operation report each distinct original grapheme, its first matching font
@@ -152,10 +181,8 @@ retains its authored curves. Native callers use `convert_font` or send
 
 ## Python (Linux x86-64)
 
-The `003` CI workflow builds a wheel for glibc-based Linux x86-64 using Ubuntu
-24.04. Use a compatible system with Python 3.9 or later. Download and unpack
-the `linefont-native-linux-x86_64` artifact from a successful CI run, then install
-the wheel in your environment. The wheel includes the native core.
+The release workflow builds a wheel for glibc-based Linux x86-64 using Ubuntu
+24.04. Use a compatible system with Python 3.9 or later. Download the wheel from GitHub Releases and install it in your environment. The wheel includes the native core.
 
 ```sh
 python -m pip install --no-index ./linefont-0.0.3-py3-none-linux_x86_64.whl
@@ -175,7 +202,7 @@ On the same build platform, developers can create the packages locally with
 
 ## CMake (Linux x86-64)
 
-Extract the native archive from the same CI artifact. Point
+Extract the native archive from the same release. Point
 `linefont_DIR` at the directory containing `linefontConfig.cmake`.
 C consumers link `linefont::linefont` and include `linefont.h`. For
 typed stroke commands, ranges and diagnostic codes in C++17, request the
@@ -192,7 +219,7 @@ cmake --build /tmp/linefont-cpp
 
 ## Batch CLI
 
-Install the 0.0.3 npm archive from a checkout. Pass a UTF-8 file path or
+Install the 0.0.3 npm archive from the release. Pass a UTF-8 file path or
 pipe text on stdin. Repeat `--font` to add fallback fonts in order.
 Height is in millimetres. SVG uses physical dimensions and open centerlines.
 JSON contains stroke commands, advances, carets and missing graphemes.
